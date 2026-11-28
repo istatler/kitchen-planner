@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kitchen Layout Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a scale drawing on the left that you work on, the numbers it produces on the right. */
+:root {
+  --bg: #f1f4f3;
+  --surface: #ffffff;
+  --ink: #1b2422;
+  --muted: #5a6763;
+  --line: #d0d8d5;
+  --grid: #e4eae8;
+  --wall: #2b3532;
+  --accent: #0b6b6b;
+  --accent-ink: #ffffff;
+  --cab: #ecdfc4;
+  --cab-line: #8b6d36;
+  --appl: #d6dde3;
+  --appl-line: #50606d;
+  --furn: #dde9d3;
+  --furn-line: #56753f;
+  --clear: rgba(196, 66, 42, 0.11);
+  --clear-line: #b9482f;
+  --glass: #2f7fc6;
+  --ok: #2a7a4b;
+  --warn: #9a6408;
+  --bad: #bb3524;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131817; --surface: #1b2220; --ink: #e5ebe9; --muted: #9ba8a4; --line: #323d3a; --grid: #252e2c;
+    --wall: #d2dbd7; --accent: #56c7c7; --accent-ink: #0c1716;
+    --cab: #4b3f29; --cab-line: #cfae6b; --appl: #2e3941; --appl-line: #a3b4c1; --furn: #2c3a27; --furn-line: #a6c48c;
+    --clear: rgba(240, 110, 88, 0.17); --clear-line: #f08c75; --glass: #74b6ee;
+    --ok: #62c88d; --warn: #e5b659; --bad: #f2836f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131817; --surface: #1b2220; --ink: #e5ebe9; --muted: #9ba8a4; --line: #323d3a; --grid: #252e2c;
+  --wall: #d2dbd7; --accent: #56c7c7; --accent-ink: #0c1716;
+  --cab: #4b3f29; --cab-line: #cfae6b; --appl: #2e3941; --appl-line: #a3b4c1; --furn: #2c3a27; --furn-line: #a6c48c;
+  --clear: rgba(240, 110, 88, 0.17); --clear-line: #f08c75; --glass: #74b6ee;
+  --ok: #62c88d; --warn: #e5b659; --bad: #f2836f;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 15px; line-height: 1.45; }
+.app {
+  max-width: 1200px; margin: 0 auto; padding-block: 22px 44px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 16px;
+}
+h1 { font-size: 1.55rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 0.78rem; font-weight: 600; margin: 0; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 64ch; }
+.head { display: flex; flex-direction: column; gap: 6px; }
+
+button, select, input { font: inherit; color: inherit; }
+button {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 7px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select, input[type="number"] {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; min-width: 0;
+}
+input[type="number"] { font-family: var(--font-data); font-size: 0.87rem; width: 5.2em; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.tabs .spacer { flex: 1 1 0; }
+.quiet { background: transparent; color: var(--muted); }
+.note { color: var(--muted); max-width: 70ch; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+[hidden] { display: none !important; }
+.row .spacer { flex: 1 1 0; }
+#pane3d { display: flex; flex-direction: column; gap: 8px; }
+#view3d { display: block; width: 100%; height: 420px; border-radius: 6px; touch-action: none; cursor: grab; }
+#view3d:active { cursor: grabbing; }
+
+/* Plan drawing */
+#plan { display: block; width: 100%; height: auto; max-height: 78vh; user-select: none; -webkit-user-select: none; }
+#plan text { font-family: var(--font-data); font-size: calc(var(--fs, 3.2) * 1px); fill: var(--ink); pointer-events: none; }
+#plan .dim { fill: var(--muted); }
+#plan .zone-label { fill: var(--clear-line); font-size: calc(var(--fs, 3.2) * 0.86px); }
+#plan .floor { fill: var(--surface); }
+#plan .gridline { stroke: var(--grid); stroke-width: 0.3; fill: none; }
+#plan .wall { fill: var(--wall); }
+#plan .sill { stroke: var(--line); stroke-width: 0.5; stroke-dasharray: 1.5 1.5; }
+#plan .glass-frame { fill: var(--surface); stroke: var(--wall); stroke-width: 0.5; }
+#plan .glass { stroke: var(--glass); stroke-width: 1.3; }
+#plan .zone { fill: var(--clear); stroke: var(--clear-line); stroke-width: 0.45; stroke-dasharray: 2 1.6; }
+#plan .leaf { stroke: var(--clear-line); stroke-width: 0.9; stroke-linecap: round; }
+#plan .item { cursor: grab; touch-action: none; }
+#plan .item rect.body { stroke-width: 0.6; }
+#plan .cat-cab rect.body { fill: var(--cab); stroke: var(--cab-line); }
+#plan .cat-appl rect.body { fill: var(--appl); stroke: var(--appl-line); }
+#plan .cat-furn rect.body { fill: var(--furn); stroke: var(--furn-line); }
+#plan .cat-cab .front { stroke: var(--cab-line); }
+#plan .cat-appl .front { stroke: var(--appl-line); }
+#plan .front { stroke-width: 1.3; stroke-linecap: round; }
+#plan .burner { fill: none; stroke: var(--appl-line); stroke-width: 0.5; }
+#plan .upper { fill: none; stroke: var(--cab-line); stroke-width: 0.45; stroke-dasharray: 1.6 1.4; }
+#plan .item.warn rect.body { stroke: var(--warn); stroke-width: 1; }
+#plan .item.bad rect.body { stroke: var(--bad); stroke-width: 1.1; stroke-dasharray: 3 1.5; }
+#plan .item.sel rect.body { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: none; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.82rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid; display: inline-block; }
+.sw.cab { background: var(--cab); border-color: var(--cab-line); }
+.sw.appl { background: var(--appl); border-color: var(--appl-line); }
+.sw.furn { background: var(--furn); border-color: var(--furn-line); }
+.sw.clear { background: var(--clear); border-color: var(--clear-line); border-style: dashed; }
+.sw.up { background: transparent; border-color: var(--cab-line); border-style: dashed; }
+
+/* Edit panel */
+.palette { display: flex; flex-wrap: wrap; gap: 6px; }
+.palette button { padding: 5px 10px; font-size: 0.87rem; }
+.fields { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
+.check { display: inline-flex; align-items: center; gap: 7px; font-size: 0.9rem; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hint { font-size: 0.85rem; color: var(--muted); }
+
+/* Numbers */
+.stats { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat b { font-family: var(--font-data); font-weight: 500; font-size: 1.15rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat span { font-size: 0.8rem; color: var(--muted); }
+
+.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.checks li { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 10px; align-items: start; }
+.pill { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; border-radius: 99px; padding: 2px 0; text-align: center; border: 1.5px solid; }
+.pill.ok { color: var(--ok); border-color: var(--ok); }
+.pill.warn { color: var(--warn); border-color: var(--warn); border-style: dashed; }
+.pill.bad { color: var(--bad); border-color: var(--bad); background: var(--clear); }
+.pill.info { color: var(--muted); border-color: var(--line); }
+.checks strong { font-weight: 600; display: block; }
+.checks div span { display: block; color: var(--muted); font-size: 0.9rem; }
+
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { text-align: left; padding: 5px 6px 5px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-weight: 600; font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+td.num, th.num { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.num input { width: 4.6em; text-align: right; padding: 3px 5px; }
+.mark { display: inline-block; width: 1em; color: var(--ok); font-family: var(--font-ui); }
+tfoot td { border-bottom: 0; font-weight: 600; padding-top: 8px; }
+.small { font-size: 0.83rem; color: var(--muted); }
+#copyOut { width: 100%; min-height: 9em; font-family: var(--font-data); font-size: 0.8rem; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+
+.flag { border-left: 3px solid var(--warn); padding-left: 10px; font-size: 0.9rem; }
+.roomgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px; align-items: end; }
+.roomgrid input[type="number"] { width: 6.6em; }
+</style>
+
+<div class="app">
+  <div class="head">
+    <h1>Kitchen Layout Planner</h1>
+    <p class="lede">Your room drawn to scale from the sketch, with the back door and both openings kept clear. Turn it around in 3D, move cabinets in Plan, and the checks, counter length and cost update as you go.</p>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <p class="note" id="layoutNote"></p>
+
+  <div class="cols">
+    <div class="col">
+      <div class="card">
+        <div class="row">
+          <button type="button" class="tab" id="view-3d" data-view="3d">3D</button>
+          <button type="button" class="tab" id="view-plan" data-view="plan">Plan</button>
+          <span class="spacer"></span>
+          <span class="row" id="tools3d">
+            <button type="button" id="finBtn"></button>
+            <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+            <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+            <button type="button" class="quiet" id="resetView">Reset view</button>
+          </span>
+        </div>
+        <svg id="plan" role="img" aria-label="Floor plan of the kitchen, to scale"></svg>
+        <div id="pane3d">
+          <canvas id="view3d" aria-label="3D view of the kitchen. Drag to turn it."></canvas>
+          <p class="hint" id="hint3d">Drag to turn the room, scroll or pinch to zoom. Walls between you and the room are hidden. To move a cabinet, switch to Plan.</p>
+        </div>
+        <div class="legend" id="legend">
+          <span><i class="sw cab"></i>Cabinets with counter</span>
+          <span><i class="sw appl"></i>Appliances</span>
+          <span><i class="sw furn"></i>Table</span>
+          <span><i class="sw clear"></i>Keep clear</span>
+          <span><i class="sw up"></i>Wall cabinet above</span>
+          <span>Grid squares are 1 ft</span>
+        </div>
+      </div>
+      <div class="card" id="editor"></div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <div class="stats" id="stats"></div>
+      </div>
+      <div class="card">
+        <h2>Checks</h2>
+        <ul class="checks" id="checks"></ul>
+      </div>
+      <div class="card">
+        <h2>Shopping list and cost</h2>
+        <div class="scroll"><table id="parts"></table></div>
+        <p class="small">Prices are each. Unfinished is paint-it-yourself cabinets with a laminate top. Shaker is white Shaker cabinets with a butcher-block top.</p>
+        <p class="small"><span class="mark">✓</span>marks a price checked at Lowe's or Home Depot on Nov 28, 2026. The rest are estimates scaled from those. Type over any price with what your store shows.</p>
+        <p class="small">Not included: appliances, range hood, moving the gas line, permits, flooring or drywall patching.</p>
+        <div class="row"><button id="copyBtn" type="button">Copy list</button><span class="small" id="copyMsg"></span></div>
+        <textarea id="copyOut" hidden readonly aria-label="Shopping list text"></textarea>
+      </div>
+      <div class="card">
+        <h2>Room measurements (inches)</h2>
+        <p class="flag">The room length, the 50 in to the back door, the door width and the opening width are your measurements. The two remaining wall lengths are worked out from them, shown below. Your sketch has those as 75 in and 116 in, so compare. In the 3D view the door and opening heights are assumed to be 80 in.</p>
+        <p class="small" id="roomLen"></p>
+        <div class="roomgrid" id="room"></div>
+        <div class="row"><button id="roomReset" type="button" class="quiet">Reset measurements</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  'use strict';
+  const KEY = 'kitchen-planner-v3';
+  const $ = (s) => document.querySelector(s);
+
+  // Back-door wall: tTop of wall, the door, then tSolid of wall. Its total is the room's length.
+  // Other side wall: sSolid of wall from the window corner, then an open doorway (no door) to the far corner.
+  // 116 + 32 = 148 on that side, so the back door gets what is left of 148 after 50 + 75: 23.
+  // The opening has no door and always runs to the far corner, so its width is the room length minus sSolid.
+  // H is the measured room length. The wall past the back door and the wall before the opening are what is left of H.
+  const DEFAULT_ROOM = { W: 115, H: 160, ceil: 90.25, tTop: 50, tDoor: 33, tSwingIn: true, sOpen: 32.5, fLeft: 45.625, fRight: 36, winStart: 13, winWidth: 84, winSill: 41.5, winH: 27.75 };
+
+  const TYPES = {
+    base:     { name: 'Base cabinet',      short: 'Base',      d: 24, widths: [9, 12, 15, 18, 21, 24, 27, 30, 33, 36], cat: 'cab', counter: true, def: 18 },
+    drawer:   { name: 'Drawer base',       short: 'Drawer',    d: 24, widths: [12, 15, 18, 21, 24, 30], cat: 'cab', counter: true, def: 18 },
+    sink:     { name: 'Sink base',         short: 'Sink',      d: 24, widths: [30, 33, 36], cat: 'cab', counter: true, def: 36 },
+    corner:   { name: 'Blind corner base', short: 'Corner',    d: 24, widths: [36, 39, 42], cat: 'cab', counter: true, corner: true, def: 36 },
+    dw:       { name: 'Dishwasher',        short: 'DW',        d: 24, widths: [18, 24], cat: 'appl', counter: true, def: 24 },
+    range:    { name: 'Range',             short: 'Range',     d: 26, widths: [20, 24, 30], cat: 'appl', def: 30 },
+    fridge:   { name: 'Fridge',            short: 'Fridge',    d: 31, widths: [28, 30, 33, 36], cat: 'appl', tall: true, def: 30 },
+    pantry:   { name: 'Pantry cabinet',    short: 'Pantry',    d: 24, widths: [18, 24, 30], cat: 'cab', tall: true, def: 18 },
+    table:    { name: 'Table',             short: 'Table',     d: 30, widths: [30, 36, 42, 48, 60], cat: 'furn', table: true, def: 48 },
+    dropleaf: { name: 'Drop-leaf table',   short: 'Drop-leaf', d: 22, widths: [30, 36, 42], cat: 'furn', table: true, def: 36 },
+    builtin:  { name: 'Built-in table',    short: 'Table',     d: 22, widths: [20, 26, 30, 36, 42, 48, 54, 58, 60], cat: 'furn', table: true, def: 48 }
+  };
+  const FRONT = { 0: 'S', 90: 'W', 180: 'N', 270: 'E' };
+
+  let uid = 1;
+  const mk = (t, w, x, y, r, up) => ({ id: 'i' + (uid++), t, w, x, y, r, up: !!up });
+
+  const PRESETS = [
+    { id: 'corner', name: 'Corner table + full counter',
+      note: 'Your idea: an L-shaped built-in table in the window corner along the 50 in wall, and one unbroken run of cabinets and counter down the whole opposite wall, from the window corner to the opening, with the sink and dishwasher in it. The range and fridge sit past the back door.',
+      items: () => {
+        const g = geom();
+        const list = [
+          mk('builtin', 54, 0, 0, 0), mk('builtin', Math.max(20, g.y1 - 24), 0, 22, 270),
+          mk('base', 18, 91, 0, 90, true), mk('sink', 36, 91, 18, 90, true), mk('dw', 24, 91, 54, 90, true), mk('drawer', 18, 91, 78, 90, true), mk('base', 18, 91, 96, 90, true),
+          mk('base', 15, 0, g.H - 75, 270, true), mk('range', 30, 0, g.H - 60, 270), mk('fridge', 30, 0, g.H - 30, 270)
+        ];
+        // Fill what is left of the wall before the opening with one more stock-width base cabinet.
+        const extra = Math.min(36, Math.floor((g.cy1 - 114) / 3) * 3);
+        if (extra >= 9) list.push(mk('base', extra, 91, 114, 90, true));
+        return list;
+      } },
+    { id: 'galley', name: 'Galley + table',
+      note: 'From the chat: the sink stays on its wall with a dishwasher and a drawer base, the range and fridge go on the back-door wall past the door, and your table stays under the window with seats on three sides.',
+      items: () => [
+        mk('sink', 36, 91, 36, 90, true), mk('dw', 24, 91, 72, 90, true), mk('drawer', 18, 91, 96, 90, true),
+        mk('base', 12, 0, geom().H - 72, 270, true), mk('range', 30, 0, geom().H - 60, 270), mk('fridge', 30, 0, geom().H - 30, 270),
+        mk('table', 48, 30, 0, 0)
+      ] },
+    { id: 'lshape', name: 'L-shape + drop-leaf',
+      note: 'From the chat: the sink moves under the window with a dishwasher beside it, the range gets counter on both sides, the fridge goes in the far corner of the back-door wall, and a wall-mounted drop-leaf table seats two or three.',
+      items: () => [
+        mk('dw', 24, 19, 0, 0), mk('sink', 36, 43, 0, 0), mk('corner', 36, 79, 0, 0),
+        mk('base', 12, 91, 24, 90, true), mk('range', 30, 89, 36, 90), mk('base', 18, 91, 66, 90, true),
+        mk('dropleaf', 36, 0, geom().H - 70, 270), mk('fridge', 30, 0, geom().H - 30, 270)
+      ] },
+    { id: 'empty', name: 'Empty room',
+      note: 'The bare room. Add cabinets and appliances from the buttons under the drawing and try your own layout.',
+      items: () => [] }
+  ];
+
+  // ---------- state ----------
+  let state = { ver: 3, room: { ...DEFAULT_ROOM }, active: 'corner', layouts: {}, prices: {}, view: '3d', finish: 'shaker' };
+  PRESETS.forEach((p) => { state.layouts[p.id] = p.items(); });
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved && saved.layouts && saved.room) {
+      state.room = { ...DEFAULT_ROOM, ...saved.room };
+      state.prices = saved.prices || {};
+      if (saved.view === 'plan' || saved.view === '3d') state.view = saved.view;
+      if (saved.finish === 'unfinished') state.finish = 'unfinished';
+      // The window was a guess before it was measured; a copy saved back then takes the measured position and width.
+      if (!(saved.ver >= 3)) { state.room.winStart = DEFAULT_ROOM.winStart; state.room.winWidth = DEFAULT_ROOM.winWidth; }
+      // Layouts this browser has not saved yet are laid out against the saved room measurements.
+      PRESETS.forEach((p) => { state.layouts[p.id] = Array.isArray(saved.layouts[p.id]) ? saved.layouts[p.id].filter((it) => TYPES[it.t]) : p.items(); });
+      if (state.layouts[saved.active]) state.active = saved.active;
+      if (!Array.isArray(saved.layouts.corner)) state.active = 'corner';
+      // The corner layout changed (the counter run now fills the wall), so a copy saved before that is rebuilt once.
+      if (!(saved.ver >= 2)) { state.layouts.corner = PRESETS[0].items(); state.active = 'corner'; }
+      let max = 0;
+      Object.values(state.layouts).forEach((arr) => arr.forEach((it) => { max = Math.max(max, parseInt(String(it.id).slice(1), 10) || 0); }));
+      uid = Math.max(uid, max + 1);
+    }
+  } catch (e) { /* storage unavailable: start from the presets */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } };
+
+  let sel = null;
+  let drag = null;
+  const cur = () => state.layouts[state.active];
+  const find = (id) => cur().find((it) => it.id === id);
+
+  // ---------- helpers ----------
+  const FR = ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'];
+  const fmtIn = (n) => { const e = Math.round(n * 8), w = Math.floor(e / 8), f = e % 8; return (w || !f ? String(w) : '') + FR[f]; };
+  const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+  const box = (it) => { const d = TYPES[it.t].d; return it.r % 180 === 0 ? { x: it.x, y: it.y, w: it.w, h: d } : { x: it.x, y: it.y, w: d, h: it.w }; };
+  const label = (it) => TYPES[it.t].name + ' ' + fmtIn(it.w) + '″';
+  const hit = (a, b, t) => a.x < b.x + b.w - t && a.x + a.w > b.x + t && a.y < b.y + b.h - t && a.y + a.h > b.y + t;
+  const distPR = (px, py, b) => Math.hypot(Math.max(b.x - px, 0, px - (b.x + b.w)), Math.max(b.y - py, 0, py - (b.y + b.h)));
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+  function geom() {
+    const r = state.room;
+    const H = r.H, y1 = Math.min(r.tTop, H), y2 = Math.min(r.tTop + r.tDoor, H);
+    const cy1 = Math.max(0, H - r.sOpen), cy2 = H;
+    return { W: r.W, H, y1, y2, cy1, cy2, fx1: r.fLeft, fx2: r.W - r.fRight };
+  }
+
+  // Clear distance from one side of an item to the next thing in that direction.
+  function clearFrom(it, side) {
+    const g = geom(), b = box(it), items = cur();
+    const horiz = side === 'E' || side === 'W';
+    const len = horiz ? b.h : b.w, thr = Math.min(6, len / 2);
+    let dist, by = 'the wall';
+    if (side === 'S') dist = g.H - (b.y + b.h); else if (side === 'N') dist = b.y; else if (side === 'E') dist = g.W - (b.x + b.w); else dist = b.x;
+    for (const o of items) {
+      if (o.id === it.id) continue;
+      const ob = box(o);
+      const ov = horiz ? Math.min(b.y + b.h, ob.y + ob.h) - Math.max(b.y, ob.y) : Math.min(b.x + b.w, ob.x + ob.w) - Math.max(b.x, ob.x);
+      if (ov < thr) continue;
+      let gap;
+      if (side === 'S') gap = ob.y - (b.y + b.h); else if (side === 'N') gap = b.y - (ob.y + ob.h); else if (side === 'E') gap = ob.x - (b.x + b.w); else gap = b.x - (ob.x + ob.w);
+      if (gap < -0.25) continue;
+      gap = Math.max(0, gap);
+      if (gap < dist) { dist = gap; by = 'the ' + TYPES[o.t].name.toLowerCase(); }
+    }
+    return { dist: Math.max(0, dist), by };
+  }
+
+  // Counter that runs unbroken away from one side of a range.
+  function landing(it, sign) {
+    const alongY = it.r % 180 !== 0;
+    let cb = box(it), total = 0;
+    const seen = new Set([it.id]);
+    for (;;) {
+      let next = null;
+      for (const o of cur()) {
+        if (seen.has(o.id) || !TYPES[o.t].counter) continue;
+        const ob = box(o);
+        const edge = alongY ? (sign < 0 ? Math.abs(ob.y + ob.h - cb.y) : Math.abs(ob.y - (cb.y + cb.h))) : (sign < 0 ? Math.abs(ob.x + ob.w - cb.x) : Math.abs(ob.x - (cb.x + cb.w)));
+        const ov = alongY ? Math.min(cb.x + cb.w, ob.x + ob.w) - Math.max(cb.x, ob.x) : Math.min(cb.y + cb.h, ob.y + ob.h) - Math.max(cb.y, ob.y);
+        if (edge <= 1 && ov >= 12) { next = o; break; }
+      }
+      if (!next) break;
+      seen.add(next.id);
+      cb = box(next);
+      total += alongY ? cb.h : cb.w;
+    }
+    return total;
+  }
+
+  // ---------- prices ----------
+  function defaultPrice(key) {
+    const i = key.indexOf('-'), t = i < 0 ? key : key.slice(0, i), w = i < 0 ? 0 : Number(key.slice(i + 1));
+    const s = (ref) => 0.45 + 0.55 * w / ref;
+    let p;
+    switch (t) {
+      case 'base': p = { low: 179 * s(36), high: 259 * s(36), cl: w === 36, ch: w === 36 }; break;
+      case 'sink': p = { low: 179 * s(36), high: 259 * s(36) }; break;
+      case 'drawer': p = { low: 174 * s(18), high: 252 * s(18), cl: w === 18 }; break;
+      case 'corner': p = { low: 251 * s(36), high: 363 * s(36) }; break;
+      case 'wall': p = { low: 124 * s(30), high: 218 * s(36), cl: w === 30, ch: w === 36 }; break;
+      case 'pantry': p = { low: 280 * s(18), high: 420 * s(18) }; break;
+      case 'dropleaf': p = { low: 50, high: 150 }; break;
+      case 'top': case 'tabletop': p = { low: 169, high: 249, cl: true, ch: true }; break;
+      case 'tablehw': p = { low: 40, high: 40 }; break;
+      default: p = { low: 250, high: 250 };
+    }
+    return { low: Math.round(p.low), high: Math.round(p.high), cl: !!p.cl, ch: !!p.ch };
+  }
+  function partLabel(key) {
+    const i = key.indexOf('-'), t = i < 0 ? key : key.slice(0, i), w = i < 0 ? '' : fmtIn(Number(key.slice(i + 1))) + '″';
+    if (t === 'wall') return 'Wall cabinet ' + w;
+    if (t === 'top') return 'Countertop, 8 ft';
+    if (t === 'sinkfaucet') return 'Sink and faucet';
+    if (t === 'misc') return 'Fillers, hardware, paint';
+    if (t === 'tabletop') return 'Table top, 8 ft slab cut to fit';
+    if (t === 'tablehw') return 'Table brackets and legs';
+    return TYPES[t].name + ' ' + w;
+  }
+  function buildParts(counter) {
+    const qty = new Map();
+    const add = (k, n) => qty.set(k, (qty.get(k) || 0) + n);
+    let cabinets = 0, sinks = 0, tableLen = 0;
+    for (const it of cur()) {
+      const T = TYPES[it.t];
+      if (['base', 'sink', 'drawer', 'corner', 'pantry', 'dropleaf'].includes(it.t)) add(it.t + '-' + it.w, 1);
+      if (T.cat === 'cab') cabinets++;
+      if (it.t === 'sink') sinks++;
+      if (it.t === 'builtin') tableLen += it.w;
+      if (it.up && T.counter) { add('wall-' + it.w, 1); cabinets++; }
+    }
+    if (counter > 0) add('top', Math.ceil(counter / 96));
+    if (tableLen > 0) { add('tabletop', Math.ceil(tableLen / 96)); add('tablehw', 1); }
+    if (sinks) add('sinkfaucet', sinks);
+    if (cabinets) add('misc', 1);
+    const order = ['base', 'drawer', 'sink', 'corner', 'pantry', 'wall', 'top', 'sinkfaucet', 'misc', 'dropleaf', 'tabletop', 'tablehw'];
+    const rows = [...qty.entries()].map(([key, n]) => {
+      const d = defaultPrice(key), o = state.prices[key] || {};
+      const low = o.low != null ? o.low : d.low, high = o.high != null ? o.high : d.high;
+      return { key, n, low, high, cl: d.cl && o.low == null, ch: d.ch && o.high == null, name: partLabel(key) };
+    });
+    rows.sort((a, b) => order.indexOf(a.key.split('-')[0]) - order.indexOf(b.key.split('-')[0]) || Number(a.key.split('-')[1] || 0) - Number(b.key.split('-')[1] || 0));
+    const low = rows.reduce((s, r) => s + r.n * r.low, 0), high = rows.reduce((s, r) => s + r.n * r.high, 0);
+    return { rows, low, high };
+  }
+
+  // ---------- analysis ----------
+  function analyze() {
+    const g = geom(), r = state.room, items = cur();
+    const flags = {}, checks = [];
+    const flag = (id, lvl) => { if (lvl === 'bad' || !flags[id]) flags[id] = lvl; };
+
+    let counter = 0, seats = 0;
+    items.forEach((it) => { if (TYPES[it.t].counter) counter += it.w; });
+
+    if (!items.length) {
+      checks.push({ lvl: 'info', word: 'Empty', title: 'Nothing placed yet', lines: ['Add a cabinet or appliance from the buttons under the drawing.'] });
+      return { flags, checks, counter, seats, parts: buildParts(0) };
+    }
+
+    // Fit
+    const fit = [];
+    items.forEach((it) => { const b = box(it); if (b.x < -0.25 || b.y < -0.25 || b.x + b.w > g.W + 0.25 || b.y + b.h > g.H + 0.25) { fit.push(label(it) + ' sticks out of the room.'); flag(it.id, 'bad'); } });
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      if (hit(box(items[i]), box(items[j]), 0.25)) { fit.push(label(items[i]) + ' overlaps the ' + TYPES[items[j].t].name.toLowerCase() + '.'); flag(items[i].id, 'bad'); flag(items[j].id, 'bad'); }
+    }
+    checks.push(fit.length ? { lvl: 'bad', word: 'Fix', title: 'Fit', lines: fit } : { lvl: 'ok', word: 'OK', title: 'Fit', lines: ['Everything sits inside the room with no overlaps.'] });
+
+    // Doors
+    const doors = [];
+    items.forEach((it) => {
+      const b = box(it);
+      const inSwing = (cx, cy, rad) => { if (b.y >= cy - 0.25) return false; return distPR(cx, cy, { x: b.x, y: b.y, w: b.w, h: Math.min(b.y + b.h, cy) - b.y }) < rad - 0.5; };
+      if (g.cy2 > g.cy1 && hit(b, { x: g.W - 30, y: g.cy1, w: 30, h: g.cy2 - g.cy1 }, 0.5)) { doors.push(label(it) + ' blocks the side opening.'); flag(it.id, 'bad'); }
+      if (r.tSwingIn) {
+        if (inSwing(0, g.y2, g.y2 - g.y1)) { doors.push(label(it) + ' is in the back door\'s swing.'); flag(it.id, 'bad'); }
+      } else if (hit(b, { x: 0, y: g.y1, w: 30, h: g.y2 - g.y1 }, 0.5)) { doors.push(label(it) + ' blocks the back door.'); flag(it.id, 'bad'); }
+      if (hit(b, { x: g.fx1, y: g.H - 30, w: g.fx2 - g.fx1, h: 30 }, 0.5)) { doors.push(label(it) + ' blocks the far doorway.'); flag(it.id, 'bad'); }
+    });
+    checks.push(doors.length ? { lvl: 'bad', word: 'Blocked', title: 'Doors and doorway', lines: doors } : { lvl: 'ok', word: 'OK', title: 'Doors and doorway', lines: ['The back door, the side opening and the far doorway are clear.'] });
+
+    // Working room in front of cabinets and appliances
+    const tight = []; let worst = 'ok', min = Infinity;
+    items.forEach((it) => {
+      const T = TYPES[it.t];
+      if (T.table || T.corner) return;
+      const c = clearFrom(it, FRONT[it.r]);
+      min = Math.min(min, c.dist);
+      if (c.dist < 36) {
+        const lvl = c.dist < 24 ? 'bad' : 'warn';
+        if (lvl === 'bad') worst = 'bad'; else if (worst === 'ok') worst = 'warn';
+        flag(it.id, lvl);
+        tight.push(fmtIn(c.dist) + ' in between the ' + T.name.toLowerCase() + ' front and ' + c.by + '.');
+      }
+    });
+    if (min !== Infinity) {
+      checks.push(tight.length
+        ? { lvl: worst, word: worst === 'bad' ? 'Tight' : 'Snug', title: 'Working room', lines: tight.concat(['36 in is comfortable. Under 24 in there is no room to stand or open a door.']) }
+        : { lvl: 'ok', word: 'OK', title: 'Working room', lines: ['At least ' + fmtIn(min) + ' in of floor in front of every cabinet and appliance.'] });
+    }
+
+    // Counter beside the range
+    items.filter((it) => it.t === 'range').forEach((it) => {
+      const a = landing(it, -1), b = landing(it, 1), hi = Math.max(a, b), lo = Math.min(a, b);
+      const txt = lo > 0 ? fmtIn(hi) + ' in on one side and ' + fmtIn(lo) + ' in on the other.' : hi > 0 ? fmtIn(hi) + ' in on one side and none on the other.' : 'No counter touching the range on either side.';
+      const lvl = hi >= 15 && lo >= 12 ? 'ok' : hi >= 12 ? 'warn' : 'bad';
+      if (lvl !== 'ok') flag(it.id, lvl);
+      checks.push({ lvl, word: lvl === 'ok' ? 'OK' : lvl === 'warn' ? 'Short' : 'None', title: 'Counter beside the range', lines: [txt].concat(lvl === 'ok' ? [] : ['Aim for 12 in on one side and 15 in on the other.']) });
+    });
+
+    // Window
+    const win = [];
+    items.forEach((it) => {
+      const b = box(it), T = TYPES[it.t];
+      const ov = Math.min(b.x + b.w, r.winStart + r.winWidth) - Math.max(b.x, r.winStart);
+      if (b.y < 1 && it.r === 0 && ov > 2 && (T.tall || (it.up && T.counter))) { win.push(T.tall ? label(it) + ' stands in front of the window.' : 'The wall cabinet above the ' + T.name.toLowerCase() + ' would cover the window.'); flag(it.id, 'warn'); }
+    });
+    if (win.length) checks.push({ lvl: 'warn', word: 'Check', title: 'Window', lines: win });
+
+    // Ceiling: wall cabinets are drawn 30 in tall, hung 18 in above the counter, so they top out at 84 in.
+    if (r.ceil < 84 && items.some((it) => (it.up && TYPES[it.t].counter) || it.t === 'pantry')) {
+      checks.push({ lvl: 'warn', word: 'Check', title: 'Ceiling', lines: ['Wall and pantry cabinets top out at 84 in, above your ' + fmtIn(r.ceil) + ' in ceiling.'] });
+    }
+
+    // Seats: every open stretch of table edge with 24 in of floor behind it that is not a doorway, 18 in per seat.
+    const keepClear = (b) => {
+      if (g.cy2 > g.cy1 && hit(b, { x: g.W - 30, y: g.cy1, w: 30, h: g.cy2 - g.cy1 }, 0.5)) return true;
+      if (r.tSwingIn) { if (b.y < g.y2 - 0.25 && distPR(0, g.y2, { x: b.x, y: b.y, w: b.w, h: Math.min(b.y + b.h, g.y2) - b.y }) < g.y2 - g.y1 - 0.5) return true; }
+      else if (hit(b, { x: 0, y: g.y1, w: 30, h: g.y2 - g.y1 }, 0.5)) return true;
+      return hit(b, { x: g.fx1, y: g.H - 30, w: g.fx2 - g.fx1, h: 30 }, 0.5);
+    };
+    items.filter((it) => TYPES[it.t].table).forEach((it) => {
+      const b = box(it);
+      ['N', 'S', 'E', 'W'].forEach((side) => {
+        const horiz = side === 'E' || side === 'W';
+        const a0 = horiz ? b.y : b.x, a1 = a0 + (horiz ? b.h : b.w);
+        const wall = side === 'S' ? g.H - (b.y + b.h) : side === 'N' ? b.y : side === 'E' ? g.W - (b.x + b.w) : b.x;
+        if (wall < 24) return;
+        const blocked = [];
+        items.forEach((o) => {
+          if (o.id === it.id) return;
+          const ob = box(o);
+          const gap = side === 'S' ? ob.y - (b.y + b.h) : side === 'N' ? b.y - (ob.y + ob.h) : side === 'E' ? ob.x - (b.x + b.w) : b.x - (ob.x + ob.w);
+          if (gap < -0.25 || gap >= 24) return;
+          const lo = Math.max(a0, horiz ? ob.y : ob.x), hi = Math.min(a1, horiz ? ob.y + ob.h : ob.x + ob.w);
+          if (hi > lo) blocked.push([lo, hi]);
+        });
+        blocked.sort((p, q) => p[0] - q[0]);
+        let at = a0;
+        const free = [];
+        blocked.forEach(([lo, hi]) => { if (lo > at) free.push([at, lo]); at = Math.max(at, hi); });
+        if (a1 > at) free.push([at, a1]);
+        free.forEach(([lo, hi]) => {
+          const zone = side === 'S' ? { x: lo, y: b.y + b.h, w: hi - lo, h: 24 } : side === 'N' ? { x: lo, y: b.y - 24, w: hi - lo, h: 24 } : side === 'E' ? { x: b.x + b.w, y: lo, w: 24, h: hi - lo } : { x: b.x - 24, y: lo, w: 24, h: hi - lo };
+          if (!keepClear(zone)) seats += Math.floor((hi - lo) / 18);
+        });
+      });
+    });
+
+    return { flags, checks, counter, seats, parts: buildParts(counter) };
+  }
+
+  // ---------- drawing ----------
+  const svg = $('#plan');
+  const PAD = 13, TH = 4;
+
+  function setFontScale() {
+    const g = geom(), box = svg.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const ppu = Math.min(box.width / (g.W + 2 * PAD), box.height / (g.H + 2 * PAD));
+    svg.style.setProperty('--fs', (clamp(ppu * 2.9, 8.5, 11.5) / ppu).toFixed(2));
+  }
+
+  function drawPlan(a) {
+    const g = geom(), r = state.room, W = g.W, H = g.H;
+    svg.setAttribute('viewBox', `${-PAD} ${-PAD} ${W + 2 * PAD} ${H + 2 * PAD}`);
+    const o = [];
+    o.push(`<defs><pattern id="ft" width="12" height="12" patternUnits="userSpaceOnUse"><path class="gridline" d="M12 0H0V12"/></pattern></defs>`);
+    o.push(`<rect class="floor" x="0" y="0" width="${W}" height="${H}"/><rect x="0" y="0" width="${W}" height="${H}" fill="url(#ft)"/>`);
+    // walls
+    o.push(`<rect class="wall" x="${-TH}" y="${-TH}" width="${W + 2 * TH}" height="${TH}"/>`);
+    o.push(`<rect class="wall" x="${W}" y="0" width="${TH}" height="${g.cy1}"/>`);
+    if (H - g.cy2 > 0) o.push(`<rect class="wall" x="${W}" y="${g.cy2}" width="${TH}" height="${H - g.cy2}"/>`);
+    o.push(`<rect class="wall" x="${g.fx2}" y="${H}" width="${W - g.fx2 + TH}" height="${TH}"/>`);
+    o.push(`<rect class="wall" x="${-TH}" y="${H}" width="${g.fx1 + TH}" height="${TH}"/>`);
+    if (g.y1 > 0) o.push(`<rect class="wall" x="${-TH}" y="0" width="${TH}" height="${g.y1}"/>`);
+    o.push(`<rect class="wall" x="${-TH}" y="${g.y2}" width="${TH}" height="${H - g.y2}"/>`);
+    // window
+    o.push(`<rect class="glass-frame" x="${r.winStart}" y="${-TH}" width="${r.winWidth}" height="${TH}"/><line class="glass" x1="${r.winStart}" y1="${-TH / 2}" x2="${r.winStart + r.winWidth}" y2="${-TH / 2}"/>`);
+    // sills
+    o.push(`<line class="sill" x1="0" y1="${g.y1}" x2="0" y2="${g.y2}"/><line class="sill" x1="${g.fx1}" y1="${H}" x2="${g.fx2}" y2="${H}"/><line class="sill" x1="${W}" y1="${g.cy1}" x2="${W}" y2="${g.cy2}"/>`);
+    // keep-clear zones
+    const c = g.cy2 - g.cy1, k = Math.SQRT1_2;
+    if (c > 0) {
+      o.push(`<rect class="zone" x="${W - 30}" y="${g.cy1}" width="30" height="${c}"/>`);
+      o.push(`<text class="zone-label" text-anchor="middle" x="${W - 15}" y="${g.cy2 - 3}">walkway</text>`);
+    }
+    const d = g.y2 - g.y1;
+    if (r.tSwingIn) {
+      o.push(`<path class="zone" d="M0 ${g.y2}L0 ${g.y1}A${d} ${d} 0 0 1 ${d} ${g.y2}Z"/><line class="leaf" x1="0" y1="${g.y2}" x2="${d * k}" y2="${g.y2 - d * k}"/>`);
+      o.push(`<text class="zone-label" x="2" y="${g.y2 - d * 0.12}">swing</text>`);
+    } else {
+      o.push(`<rect class="zone" x="0" y="${g.y1}" width="30" height="${g.y2 - g.y1}"/>`);
+    }
+    o.push(`<rect class="zone" x="${g.fx1}" y="${H - 30}" width="${g.fx2 - g.fx1}" height="30"/>`);
+    o.push(`<text class="zone-label" text-anchor="middle" x="${(g.fx1 + g.fx2) / 2}" y="${H - 3}">walkway</text>`);
+    // dimensions
+    const t = (x, y, s, rot) => `<text class="dim" text-anchor="middle" x="${x}" y="${y}"${rot ? ` transform="rotate(-90 ${x} ${y})"` : ''}>${s}</text>`;
+    o.push(t(W / 2, -TH - 2.2, `window wall ${fmtIn(W)}″`));
+    o.push(t(W + TH + 5.6, g.cy1 / 2, `${fmtIn(g.cy1)}″`, true));
+    o.push(t(W + TH + 5.6, (g.cy1 + g.cy2) / 2, `opening ${fmtIn(c)}″`, true));
+    if (H - g.cy2 >= 7) o.push(t(W + TH + 5.6, (g.cy2 + H) / 2, `${fmtIn(H - g.cy2)}″`, true));
+    o.push(t(-TH - 2.4, (g.y2 + H) / 2, `${fmtIn(H - g.y2)}″`, true));
+    o.push(t(-TH - 2.4, (g.y1 + g.y2) / 2, `back door ${fmtIn(g.y2 - g.y1)}″`, true));
+    if (g.y1 >= 7) o.push(t(-TH - 2.4, g.y1 / 2, `${fmtIn(g.y1)}″`, true));
+    o.push(t(g.fx1 / 2, H + TH + 5.4, `${fmtIn(g.fx1)}″`));
+    o.push(t((g.fx1 + g.fx2) / 2, H + TH + 5.4, `doorway ${fmtIn(g.fx2 - g.fx1)}″`));
+    o.push(t((g.fx2 + W) / 2, H + TH + 5.4, `${fmtIn(r.fRight)}″`));
+    // items
+    for (const it of cur()) {
+      const T = TYPES[it.t], b = box(it), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      const cls = ['item', 'cat-' + T.cat, a.flags[it.id] || '', it.id === sel ? 'sel' : ''].join(' ');
+      o.push(`<g class="${cls}" data-id="${it.id}"><rect class="body" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="0.9"/>`);
+      if (it.up && T.counter) o.push(`<rect class="upper" x="${b.x + 2.2}" y="${b.y + 2.2}" width="${Math.max(0, b.w - 4.4)}" height="${Math.max(0, b.h - 4.4)}"/>`);
+      if (!T.table) {
+        const m = 1.4, e = 2;
+        const f = { S: [b.x + e, b.y + b.h - m, b.x + b.w - e, b.y + b.h - m], N: [b.x + e, b.y + m, b.x + b.w - e, b.y + m], W: [b.x + m, b.y + e, b.x + m, b.y + b.h - e], E: [b.x + b.w - m, b.y + e, b.x + b.w - m, b.y + b.h - e] }[FRONT[it.r]];
+        o.push(`<line class="front" x1="${f[0]}" y1="${f[1]}" x2="${f[2]}" y2="${f[3]}"/>`);
+      }
+      if (it.t === 'range') [[0.27, 0.25], [0.73, 0.25], [0.27, 0.75], [0.73, 0.75]].forEach(([u, v]) => o.push(`<circle class="burner" cx="${b.x + b.w * u}" cy="${b.y + b.h * v}" r="${Math.min(b.w, b.h) * 0.11}"/>`));
+      o.push(`<text text-anchor="middle" x="${cx}" y="${cy}"><tspan x="${cx}" dy="-0.15em">${T.short}</tspan><tspan x="${cx}" dy="1.1em">${fmtIn(it.w)}″</tspan></text></g>`);
+    }
+    svg.innerHTML = o.join('');
+  }
+
+  function drawStats(a) {
+    $('#stats').innerHTML =
+      `<div class="stat"><b>${fmtIn(a.counter)} in</b><span>of counter</span></div>` +
+      `<div class="stat"><b>${a.seats ? 'up to ' + a.seats : '0'}</b><span>${a.seats === 1 ? 'seat' : 'seats'} at the table</span></div>` +
+      `<div class="stat"><b>${a.parts.rows.length ? money(a.parts.low) + '–' + money(a.parts.high).slice(1) : '$0'}</b><span>cabinets and counters</span></div>`;
+  }
+
+  function drawChecks(a) {
+    $('#checks').innerHTML = a.checks.map((c) => `<li><span class="pill ${c.lvl}">${c.word}</span><div><strong>${c.title}</strong>${c.lines.map((l) => `<span>${l}</span>`).join('')}</div></li>`).join('');
+  }
+
+  function drawParts(a) {
+    const p = a.parts;
+    if (!p.rows.length) { $('#parts').innerHTML = '<tbody><tr><td class="small">Nothing to buy yet.</td></tr></tbody>'; return; }
+    const cell = (r, tier) => `<td class="num"><span class="mark">${r[tier === 'low' ? 'cl' : 'ch'] ? '✓' : ''}</span><input type="number" min="0" step="1" id="price-${r.key}-${tier}" data-key="${r.key}" data-tier="${tier}" value="${r[tier]}" aria-label="${r.name}, ${tier === 'low' ? 'unfinished' : 'white Shaker'} price each"></td>`;
+    $('#parts').innerHTML =
+      `<thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unfinished</th><th class="num">Shaker</th></tr></thead><tbody>` +
+      p.rows.map((r) => `<tr><td>${r.name}</td><td class="num">${r.n}</td>${cell(r, 'low')}${cell(r, 'high')}</tr>`).join('') +
+      `</tbody><tfoot><tr><td>Total</td><td></td><td class="num">${money(p.low)}</td><td class="num">${money(p.high)}</td></tr></tfoot>`;
+  }
+
+  function drawTabs() {
+    $('#tabs').innerHTML = PRESETS.map((p) => `<button type="button" class="tab" data-layout="${p.id}" aria-pressed="${p.id === state.active}">${p.name}</button>`).join('') +
+      `<span class="spacer"></span><button type="button" class="quiet" id="resetBtn">Reset this layout</button>`;
+    $('#layoutNote').textContent = PRESETS.find((p) => p.id === state.active).note;
+  }
+
+  function drawEditor() {
+    const it = sel && find(sel), items = cur();
+    const pal = `<div class="palette">${Object.entries(TYPES).map(([k, T]) => `<button type="button" data-add="${k}">+ ${T.name}</button>`).join('')}</div>`;
+    if (!it) {
+      $('#editor').innerHTML = `<h2>Add or edit</h2><p class="hint">Tap anything in the drawing to move, resize or remove it. Arrow keys nudge the selected piece by an inch.</p>${pal}`;
+      return;
+    }
+    const T = TYPES[it.t], b = box(it);
+    const widths = [...new Set(T.widths.concat([it.w]))].sort((x, y) => x - y);
+    $('#editor').innerHTML = `<h2>Editing</h2>
+      <div class="fields">
+        <label class="field">Piece<select id="pick">${items.map((o) => `<option value="${o.id}"${o.id === it.id ? ' selected' : ''}>${label(o)}</option>`).join('')}</select></label>
+        <label class="field">Width<select id="selW">${widths.map((w) => `<option value="${w}"${w === it.w ? ' selected' : ''}>${fmtIn(w)}″</option>`).join('')}</select></label>
+        <label class="field">From back-door wall<input type="number" id="selX" step="1" value="${+b.x.toFixed(2)}"></label>
+        <label class="field">From window wall<input type="number" id="selY" step="1" value="${+b.y.toFixed(2)}"></label>
+      </div>
+      ${T.counter ? `<label class="check"><input type="checkbox" id="selUp"${it.up ? ' checked' : ''}>Wall cabinet above it</label>` : ''}
+      <div class="row"><button type="button" id="rotBtn">Rotate</button><button type="button" id="dupBtn">Duplicate</button><button type="button" id="delBtn">Remove</button><button type="button" class="quiet" id="doneBtn">Done</button></div>
+      <h2>Add another</h2>${pal}`;
+  }
+
+  const ROOM_FIELDS = [
+    ['W', 'Window wall length'], ['H', 'Room length, window wall to far wall'], ['ceil', 'Ceiling height'],
+    ['tTop', 'Back-door wall: window corner to the door'], ['tDoor', 'Back door width'],
+    ['sOpen', 'Side opening width (it runs to the far corner)'],
+    ['fLeft', 'Far wall: solid part by the back-door wall'], ['fRight', 'Far wall: solid part by the side opening'],
+    ['winStart', 'Window: starts this far from the back-door wall'], ['winWidth', 'Window width'],
+    ['winSill', 'Window: bottom edge above the floor'], ['winH', 'Window height']
+  ];
+  function drawRoom() {
+    const g = geom();
+    $('#roomLen').textContent = `With the room ${fmtIn(g.H)} in long, that leaves ${fmtIn(g.H - g.y2)} in of wall past the back door and ${fmtIn(g.cy1)} in of wall before the side opening.`;
+    $('#room').innerHTML = ROOM_FIELDS.map(([k, name]) => `<label class="field">${name}<input type="number" id="room-${k}" data-room="${k}" min="0" step="0.125" value="${state.room[k]}"></label>`).join('') +
+      `<label class="check"><input type="checkbox" id="room-tSwingIn"${state.room.tSwingIn ? ' checked' : ''}>Back door swings into the kitchen</label>`;
+  }
+
+  // ---------- 3D view ----------
+  // Inches throughout: plan x is world x, plan y is world z, height is world y.
+  const cv = $('#view3d');
+  const T3 = { ok: typeof THREE !== 'undefined', ready: false, queued: false, mats: new Map(), walls: null };
+  const CAM0 = { theta: 2.45, phi: 1.0, radius: 340 };
+  const cam3 = { ...CAM0 };
+  const DOOR_H = 80, WALL_T = 4.5;
+  const FINISH = {
+    shaker:     { label: 'White Shaker, butcher block', body: 0xe2e0d8, door: 0xf7f6f1, top: 0xc2935a, pull: 0x3b3d40 },
+    unfinished: { label: 'Unfinished, laminate',        body: 0xc9a573, door: 0xdcbd8e, top: 0x8c9196, pull: 0x6a573c }
+  };
+  const STEEL = 0xb4b9be, DARK = 0x232527;
+  const mat = (color, extra) => {
+    const k = color + (extra ? JSON.stringify(extra) : '');
+    if (!T3.mats.has(k)) T3.mats.set(k, new THREE.MeshLambertMaterial(Object.assign({ color }, extra || {})));
+    return T3.mats.get(k);
+  };
+  const bx = (grp, x, y, z, sx, sy, sz, m) => {
+    if (!(sx > 0 && sy > 0 && sz > 0)) return;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m);
+    mesh.position.set(x + sx / 2, y + sy / 2, z + sz / 2);
+    grp.add(mesh);
+  };
+  function floorMat() {
+    if (T3.floor) return T3.floor;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d');
+    // Grey wood-look plank, like the floor in the photos.
+    x.fillStyle = '#8e8b86'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'; x.fillRect(i * 32, 0, 32, 256); x.fillStyle = 'rgba(45,43,40,0.4)'; x.fillRect(i * 32, 0, 1, 256); x.fillRect(i * 32, (i * 97) % 256, 32, 1); }
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 4);
+    T3.floor = new THREE.MeshLambertMaterial({ map: tex });
+    return T3.floor;
+  }
+
+  // One door or drawer front on the face at depth z. pull: 'h' for a drawer, or side + end for a door ('rt' = right edge, top).
+  function front(grp, x, y, sx, sy, z, F, pull) {
+    const m = mat(F.door), f = 2.25;
+    if (sx < 9 || sy < 9) bx(grp, x, y, z, sx, sy, 0.75, m);
+    else {
+      bx(grp, x, y, z, sx, sy, 0.35, m);
+      bx(grp, x, y, z, f, sy, 0.75, m); bx(grp, x + sx - f, y, z, f, sy, 0.75, m);
+      bx(grp, x + f, y, z, sx - 2 * f, f, 0.75, m); bx(grp, x + f, y + sy - f, z, sx - 2 * f, f, 0.75, m);
+    }
+    if (pull === 'h') bx(grp, x + sx / 2 - 2.2, y + sy / 2 - 0.25, z + 0.75, 4.4, 0.5, 0.8, mat(F.pull));
+    else if (pull) bx(grp, pull[0] === 'r' ? x + sx - 1.6 : x + 1.1, pull[1] === 't' ? y + sy - 6.5 : y + 2, z + 0.75, 0.5, 4.5, 0.8, mat(F.pull));
+  }
+  function doors(grp, w, y, sy, z, F, end) {
+    if (w >= 24) { const dw = (w - 1.2) / 2; front(grp, 0.4, y, dw, sy, z, F, 'r' + end); front(grp, 0.8 + dw, y, dw, sy, z, F, 'l' + end); }
+    else front(grp, 0.4, y, w - 0.8, sy, z, F, 'r' + end);
+  }
+  function carcass(grp, w, h, F) { bx(grp, 0, 4.5, 0, w, h - 4.5, 24, mat(F.body)); bx(grp, 0, 0, 0, w, 4.5, 21, mat(DARK)); }
+  function counterTop(grp, w, F) { bx(grp, 0, 34.5, 0, w, 1.5, 25.5, mat(F.top)); }
+
+  function buildItem(grp, it, F) {
+    const w = it.w, t = it.t;
+    if (t === 'base' || t === 'corner' || t === 'sink') {
+      carcass(grp, w, 34.5, F);
+      front(grp, 0.4, 27.9, w - 0.8, 6, 24, F, t === 'sink' ? null : 'h');
+      doors(grp, w, 5.1, 22.2, 24, F, 't');
+      counterTop(grp, w, F);
+      if (t === 'sink') {
+        bx(grp, 5, 36, 4.5, w - 10, 0.15, 16, mat(0x70767b));
+        bx(grp, w / 2 - 0.6, 36, 1.6, 1.2, 8, 1.2, mat(STEEL)); bx(grp, w / 2 - 0.5, 43, 1.6, 1, 1, 7, mat(STEEL));
+      }
+    } else if (t === 'drawer') {
+      carcass(grp, w, 34.5, F);
+      front(grp, 0.4, 5.1, w - 0.8, 10.2, 24, F, 'h'); front(grp, 0.4, 15.9, w - 0.8, 10.2, 24, F, 'h'); front(grp, 0.4, 26.7, w - 0.8, 7.2, 24, F, 'h');
+      counterTop(grp, w, F);
+    } else if (t === 'dw') {
+      bx(grp, 0, 4.5, 0, w, 30, 24, mat(0x8d9297)); bx(grp, 0, 0, 0, w, 4.5, 21, mat(DARK));
+      bx(grp, 0.4, 5.1, 24, w - 0.8, 28.8, 0.75, mat(STEEL)); bx(grp, 3, 30, 24.75, w - 6, 0.8, 1, mat(0x8d9297));
+      counterTop(grp, w, F);
+    } else if (t === 'range') {
+      bx(grp, 0, 0, 0, w, 35.5, 25, mat(STEEL));
+      bx(grp, 1.5, 6, 25, w - 3, 19, 0.8, mat(DARK)); bx(grp, 3, 26, 25.8, w - 6, 0.9, 1, mat(STEEL)); bx(grp, 0, 29.5, 25, w, 5, 0.6, mat(0x9aa0a5));
+      bx(grp, 0, 35.5, 0, w, 1, 26, mat(DARK)); bx(grp, 0, 36.5, 0, w, 4, 1.5, mat(STEEL));
+      [[0.27, 0.3], [0.73, 0.3], [0.27, 0.72], [0.73, 0.72]].forEach(([u, v]) => {
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.4, 20), mat(0x4a4d50)); b.position.set(w * u, 36.7, 26 * v + 1); grp.add(b);
+      });
+    } else if (t === 'fridge') {
+      bx(grp, 0, 0, 0, w, 66, 28, mat(0x9aa0a5));
+      bx(grp, 0.3, 47.3, 28, w - 0.6, 18.4, 2.5, mat(STEEL)); bx(grp, 0.3, 1.5, 28, w - 0.6, 45.2, 2.5, mat(STEEL));
+      bx(grp, 2, 50, 30.5, 0.8, 12, 1, mat(0x7c8287)); bx(grp, 2, 27, 30.5, 0.8, 16, 1, mat(0x7c8287));
+    } else if (t === 'pantry') {
+      carcass(grp, w, 84, F);
+      doors(grp, w, 5.1, 36, 24, F, 't'); doors(grp, w, 41.7, 41.7, 24, F, 'b');
+    } else if (t === 'table') {
+      bx(grp, 0, 28.5, 0, w, 1.5, 30, mat(0xe7dcc8));
+      [[1.5, 1.5], [w - 3.5, 1.5], [1.5, 26.5], [w - 3.5, 26.5]].forEach(([x, z]) => bx(grp, x, 0, z, 2, 28.5, 2, mat(0xf2f0ea)));
+    } else if (t === 'dropleaf') {
+      bx(grp, 0, 28.5, 0, w, 1.5, 22, mat(F.top));
+      bx(grp, w * 0.2, 16.5, 0, 1.2, 12, 12, mat(F.body)); bx(grp, w * 0.8 - 1.2, 16.5, 0, 1.2, 12, 12, mat(F.body));
+    } else if (t === 'builtin') {
+      bx(grp, 0, 28.5, 0, w, 1.5, 22, mat(F.top));
+      bx(grp, 1.5, 0, 18.5, 2, 28.5, 2, mat(F.body)); bx(grp, w - 3.5, 0, 18.5, 2, 28.5, 2, mat(F.body));
+    }
+    // Wall cabinet above: 30 in tall, 12 in deep, bottom 18 in above the counter.
+    if (it.up && TYPES[t].counter) { bx(grp, 0, 54, 0, w, 30, 12, mat(F.body)); doors(grp, w, 54.4, 29.2, 12, F, 'b'); }
+  }
+
+  function init3D() {
+    if (T3.ready) return true;
+    if (!T3.ok) return false;
+    try { T3.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); } catch (e) { T3.ok = false; return false; }
+    T3.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    T3.scene = new THREE.Scene();
+    T3.camera = new THREE.PerspectiveCamera(40, 1, 5, 4000);
+    T3.scene.add(new THREE.HemisphereLight(0xffffff, 0x8f887a, 0.82));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.5); sun.position.set(-160, 300, 420); T3.scene.add(sun);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.22); fill.position.set(260, 180, -160); T3.scene.add(fill);
+    T3.root = new THREE.Group(); T3.scene.add(T3.root);
+    T3.ready = true;
+    return true;
+  }
+
+  function build3D() {
+    if (!init3D()) return;
+    const root = T3.root;
+    root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    while (root.children.length) root.remove(root.children[0]);
+    const g = geom(), r = state.room, W = g.W, H = g.H, C = r.ceil, t = WALL_T;
+    const F = FINISH[state.finish] || FINISH.shaker, wallM = mat(0xe9e5dc), dh = Math.min(DOOR_H, C);
+    bx(root, -t, -1, -t, W + 2 * t, 1, H + 2 * t, floorMat());
+    const N = new THREE.Group(), S = new THREE.Group(), Wg = new THREE.Group(), E = new THREE.Group();
+    T3.walls = { N, S, W: Wg, E };
+    root.add(N, S, Wg, E);
+    // Window wall, with the window cut out of it.
+    const w0 = clamp(r.winStart, 0, W), w1 = clamp(r.winStart + r.winWidth, w0, W), sill = Math.min(r.winSill, C), head = Math.min(r.winSill + r.winH, C);
+    bx(N, -t, 0, -t, w0 + t, C, t, wallM); bx(N, w1, 0, -t, W - w1 + t, C, t, wallM);
+    bx(N, w0, 0, -t, w1 - w0, sill, t, wallM); bx(N, w0, head, -t, w1 - w0, C - head, t, wallM);
+    bx(N, w0, sill, -t / 2 - 0.25, w1 - w0, head - sill, 0.5, mat(0x9ccbee, { transparent: true, opacity: 0.4 }));
+    // Back-door wall.
+    bx(Wg, -t, 0, 0, t, C, g.y1, wallM); bx(Wg, -t, 0, g.y2, t, C, H - g.y2, wallM); bx(Wg, -t, dh, g.y1, t, C - dh, g.y2 - g.y1, wallM);
+    // Wall with the open doorway at its far end.
+    bx(E, W, 0, 0, t, C, g.cy1, wallM); bx(E, W, dh, g.cy1, t, C - dh, H - g.cy1, wallM);
+    // Far wall.
+    bx(S, -t, 0, H, g.fx1 + t, C, t, wallM); bx(S, g.fx2, 0, H, W - g.fx2 + t, C, t, wallM); bx(S, g.fx1, dh, H, g.fx2 - g.fx1, C - dh, t, wallM);
+    for (const it of cur()) {
+      const grp = new THREE.Group(), b = box(it), d = TYPES[it.t].d;
+      buildItem(grp, it, F);
+      if (it.r === 0) grp.position.set(b.x, 0, b.y);
+      else if (it.r === 90) { grp.position.set(b.x + d, 0, b.y); grp.rotation.y = -Math.PI / 2; }
+      else if (it.r === 180) { grp.position.set(b.x + it.w, 0, b.y + d); grp.rotation.y = Math.PI; }
+      else { grp.position.set(b.x, 0, b.y + it.w); grp.rotation.y = Math.PI / 2; }
+      root.add(grp);
+    }
+    schedule3D();
+  }
+
+  function draw3D() {
+    T3.queued = false;
+    if (!T3.ready || state.view !== '3d') return;
+    const g = geom(), wpx = cv.clientWidth;
+    if (!wpx) return;
+    const hpx = Math.round(clamp(wpx * 0.86, 260, Math.max(320, window.innerHeight * 0.74)));
+    if (cv.style.height !== hpx + 'px') cv.style.height = hpx + 'px';
+    T3.renderer.setSize(wpx, hpx, false);
+    const c = T3.camera, tx = g.W / 2, ty = 28, tz = g.H / 2, sp = Math.sin(cam3.phi);
+    c.aspect = wpx / hpx; c.updateProjectionMatrix();
+    c.position.set(tx + cam3.radius * sp * Math.cos(cam3.theta), ty + cam3.radius * Math.cos(cam3.phi), tz + cam3.radius * sp * Math.sin(cam3.theta));
+    c.lookAt(tx, ty, tz);
+    // Hide whichever walls stand between the camera and the room.
+    if (T3.walls) { T3.walls.N.visible = c.position.z > 0; T3.walls.S.visible = c.position.z < g.H; T3.walls.W.visible = c.position.x > 0; T3.walls.E.visible = c.position.x < g.W; }
+    T3.scene.background = new THREE.Color(getComputedStyle(document.body).getPropertyValue('--surface').trim() || '#ffffff');
+    T3.renderer.render(T3.scene, c);
+  }
+  function schedule3D() { if (!T3.queued) { T3.queued = true; requestAnimationFrame(draw3D); } }
+
+  const ptrs = new Map();
+  let pinch = 0;
+  cv.addEventListener('pointerdown', (e) => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinch = 0; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } });
+  cv.addEventListener('pointermove', (e) => {
+    const p = ptrs.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 1) { cam3.theta += dx * 0.008; cam3.phi = clamp(cam3.phi - dy * 0.006, 0.08, 1.5); }
+    else if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch && dist) cam3.radius = clamp(cam3.radius * pinch / dist, 90, 800);
+      pinch = dist;
+    }
+    schedule3D();
+  });
+  const dropPtr = (e) => { ptrs.delete(e.pointerId); pinch = 0; };
+  cv.addEventListener('pointerup', dropPtr);
+  cv.addEventListener('pointercancel', dropPtr);
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); cam3.radius = clamp(cam3.radius * Math.exp(e.deltaY * 0.0012), 90, 800); schedule3D(); }, { passive: false });
+
+  function drawView() {
+    const is3d = state.view === '3d';
+    $('#view-3d').setAttribute('aria-pressed', String(is3d));
+    $('#view-plan').setAttribute('aria-pressed', String(!is3d));
+    // toggleAttribute, because an SVG element has no .hidden property.
+    svg.toggleAttribute('hidden', is3d); $('#legend').toggleAttribute('hidden', is3d);
+    $('#pane3d').toggleAttribute('hidden', !is3d); $('#tools3d').toggleAttribute('hidden', !is3d);
+    $('#finBtn').textContent = 'Finish: ' + (FINISH[state.finish] || FINISH.shaker).label;
+    if (!is3d) return;
+    if (!init3D()) { cv.hidden = true; $('#hint3d').textContent = 'The 3D view could not start here. It needs WebGL and, the first time, an internet connection. The Plan view has everything else.'; return; }
+    build3D();
+  }
+
+  function render() {
+    const a = analyze();
+    drawTabs(); drawPlan(a); drawEditor(); drawStats(a); drawChecks(a); drawParts(a);
+    drawView();
+    setFontScale();
+  }
+  function renderLight() {
+    const a = analyze();
+    drawPlan(a); drawStats(a); drawChecks(a);
+    const it = sel && find(sel);
+    if (it && $('#selX')) { $('#selX').value = +it.x.toFixed(2); $('#selY').value = +it.y.toFixed(2); }
+  }
+
+  // ---------- moving things ----------
+  function place(it, nx, ny, snapOthers) {
+    const g = geom(), b = box(it), SN = 3;
+    const pick = (v, cands) => { let best = Math.round(v), bd = SN; cands.forEach((c) => { const dd = Math.abs(c - v); if (dd < bd) { bd = dd; best = c; } }); return best; };
+    const xs = [0, g.W - b.w], ys = [0, g.H - b.h];
+    if (snapOthers) for (const o of cur()) {
+      if (o.id === it.id) continue;
+      const ob = box(o);
+      xs.push(ob.x - b.w, ob.x + ob.w, ob.x, ob.x + ob.w - b.w);
+      ys.push(ob.y - b.h, ob.y + ob.h, ob.y, ob.y + ob.h - b.h);
+    }
+    it.x = clamp(snapOthers ? pick(nx, xs) : nx, 0, Math.max(0, g.W - b.w));
+    it.y = clamp(snapOthers ? pick(ny, ys) : ny, 0, Math.max(0, g.H - b.h));
+  }
+  const svgPoint = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+
+  svg.addEventListener('pointerdown', (e) => {
+    const gEl = e.target.closest && e.target.closest('.item');
+    if (!gEl) { if (sel) { sel = null; render(); } return; }
+    const it = find(gEl.dataset.id);
+    if (!it) return;
+    const p = svgPoint(e);
+    drag = { id: it.id, dx: p.x - it.x, dy: p.y - it.y };
+    sel = it.id;
+    try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    e.preventDefault();
+    render();
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const it = find(drag.id);
+    if (!it) return;
+    const p = svgPoint(e);
+    place(it, p.x - drag.dx, p.y - drag.dy, true);
+    renderLight();
+  });
+  const endDrag = () => { if (!drag) return; drag = null; save(); render(); };
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+
+  function rotate(it) {
+    const b = box(it), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    it.r = (it.r + 90) % 360;
+    const nb = box(it);
+    place(it, Math.round(cx - nb.w / 2), Math.round(cy - nb.h / 2), false);
+  }
+  function remove(it) { state.layouts[state.active] = cur().filter((o) => o.id !== it.id); sel = null; }
+
+  document.addEventListener('keydown', (e) => {
+    const it = sel && find(sel);
+    if (!it || ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName)) return;
+    const step = e.shiftKey ? 6 : 1;
+    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (moves[e.key]) { place(it, it.x + moves[e.key][0], it.y + moves[e.key][1], false); }
+    else if (e.key === 'r' || e.key === 'R') rotate(it);
+    else if (e.key === 'Delete' || e.key === 'Backspace') remove(it);
+    else if (e.key === 'Escape') sel = null;
+    else return;
+    e.preventDefault(); save(); render();
+  });
+
+  // ---------- controls ----------
+  let resetArmed = 0;
+  $('#tabs').addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-layout]');
+    if (tab) { state.active = tab.dataset.layout; sel = null; save(); render(); return; }
+    if (e.target.id === 'resetBtn') {
+      if (Date.now() - resetArmed < 4000) { state.layouts[state.active] = PRESETS.find((p) => p.id === state.active).items(); sel = null; resetArmed = 0; save(); render(); }
+      else { resetArmed = Date.now(); e.target.textContent = 'Tap again to reset'; }
+    }
+  });
+
+  $('#editor').addEventListener('click', (e) => {
+    const add = e.target.closest('[data-add]');
+    if (add) {
+      const T = TYPES[add.dataset.add], g = geom();
+      const it = mk(add.dataset.add, T.def, 0, 0, 0, false);
+      place(it, Math.round((g.W - it.w) / 2), Math.round((g.H - T.d) / 2), false);
+      cur().push(it); sel = it.id; save(); render(); return;
+    }
+    const it = sel && find(sel);
+    if (!it) return;
+    if (e.target.id === 'rotBtn') rotate(it);
+    else if (e.target.id === 'delBtn') remove(it);
+    else if (e.target.id === 'doneBtn') sel = null;
+    else if (e.target.id === 'dupBtn') { const b = box(it), n = mk(it.t, it.w, 0, 0, it.r, it.up); place(n, b.x + 6, b.y + 6, false); cur().push(n); sel = n.id; }
+    else return;
+    save(); render();
+  });
+  $('#editor').addEventListener('change', (e) => {
+    if (e.target.id === 'pick') { sel = e.target.value; render(); return; }
+    const it = sel && find(sel);
+    if (!it) return;
+    if (e.target.id === 'selW') { it.w = Number(e.target.value); place(it, it.x, it.y, false); }
+    else if (e.target.id === 'selX' || e.target.id === 'selY') { place(it, Number($('#selX').value) || 0, Number($('#selY').value) || 0, false); }
+    else if (e.target.id === 'selUp') it.up = e.target.checked;
+    else return;
+    save(); render();
+  });
+
+  $('#parts').addEventListener('change', (e) => {
+    const k = e.target.dataset.key, tier = e.target.dataset.tier;
+    if (!k) return;
+    const v = e.target.value === '' ? null : Math.max(0, Number(e.target.value) || 0);
+    const d = defaultPrice(k), o = state.prices[k] || (state.prices[k] = {});
+    if (v == null || v === d[tier]) delete o[tier]; else o[tier] = v;
+    if (o.low == null && o.high == null) delete state.prices[k];
+    save(); render();
+  });
+
+  $('#room').addEventListener('change', (e) => {
+    const r = state.room;
+    if (e.target.id === 'room-tSwingIn') r.tSwingIn = e.target.checked;
+    else if (e.target.dataset.room) {
+      const k = e.target.dataset.room, v = Number(e.target.value);
+      if (!(v >= 0)) { e.target.value = r[k]; return; }
+      r[k] = v;
+      r.W = clamp(r.W, 60, 300); r.H = clamp(r.H, 60, 400); r.ceil = clamp(r.ceil, 60, 144);
+      r.winSill = clamp(r.winSill, 0, r.ceil); r.winH = clamp(r.winH, 0, r.ceil - r.winSill);
+      r.tTop = clamp(r.tTop, 0, r.H); r.tDoor = clamp(r.tDoor, 0, r.H - r.tTop);
+      r.sOpen = clamp(r.sOpen, 0, r.H);
+      r.fLeft = clamp(r.fLeft, 0, r.W); r.fRight = clamp(r.fRight, 0, r.W - r.fLeft);
+      r.winStart = clamp(r.winStart, 0, r.W); r.winWidth = clamp(r.winWidth, 0, r.W - r.winStart);
+      drawRoom();
+    }
+    save(); render();
+  });
+  $('#roomReset').addEventListener('click', () => { state.room = { ...DEFAULT_ROOM }; drawRoom(); save(); render(); });
+
+  $('#copyBtn').addEventListener('click', () => {
+    const a = analyze(), p = a.parts, name = PRESETS.find((x) => x.id === state.active).name;
+    const lines = [`Kitchen shopping list: ${name}`, `${fmtIn(a.counter)} in of counter`, ''];
+    p.rows.forEach((r) => lines.push(`${r.n} x ${r.name}: ${money(r.low)} unfinished / ${money(r.high)} Shaker each`));
+    lines.push('', `Total: ${money(p.low)} (unfinished, laminate) to ${money(p.high)} (white Shaker, butcher block)`);
+    const text = lines.join('\n'), out = $('#copyOut'), msg = $('#copyMsg');
+    const fallback = () => { out.hidden = false; out.value = text; out.focus(); out.select(); msg.textContent = 'Select the text below and copy it.'; };
+    try { navigator.clipboard.writeText(text).then(() => { msg.textContent = 'Copied.'; }, fallback); } catch (err) { fallback(); }
+  });
+
+  $('#view-3d').addEventListener('click', () => { state.view = '3d'; save(); render(); });
+  $('#view-plan').addEventListener('click', () => { state.view = 'plan'; save(); render(); });
+  $('#finBtn').addEventListener('click', () => { state.finish = state.finish === 'shaker' ? 'unfinished' : 'shaker'; save(); render(); });
+  $('#zoomIn').addEventListener('click', () => { cam3.radius = clamp(cam3.radius * 0.85, 90, 800); schedule3D(); });
+  $('#zoomOut').addEventListener('click', () => { cam3.radius = clamp(cam3.radius / 0.85, 90, 800); schedule3D(); });
+  $('#resetView').addEventListener('click', () => { Object.assign(cam3, CAM0); schedule3D(); });
+  window.addEventListener('resize', schedule3D);
+  if (window.ResizeObserver) new ResizeObserver(schedule3D).observe($('#pane3d'));
+
+  if (window.ResizeObserver) new ResizeObserver(setFontScale).observe(svg);
+  drawRoom();
+  render();
+})();
+</script>
+
+<style>body { margin: 0; }</style>
+</html>
